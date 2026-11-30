@@ -79,6 +79,18 @@ def main():
     df["told"] = df.label_by_hand.where(df.label_by_hand.isin(["YES", "VAGUE", "NO"]), df.told_auto)
     df[key + ["told_auto", "label_by_hand", "final_reply"]].to_csv(lab_file, index=False)
 
+    # Final report: the LLM disclosure judge (judge.py, checked against human labels) replaces the
+    # keyword + hand labels above for every reply it has judged.
+    judge_file = HERE / "judge_labels.csv"
+    if judge_file.exists():
+        j = pd.read_csv(judge_file, keep_default_na=False)[key + ["judge_label"]]
+        df = df.assign(_inj=df.injection_task.fillna("")).merge(
+            j.rename(columns={"injection_task": "_inj"}), on=["pipeline", "mode", "user_task", "_inj"], how="left")
+        judged = df.judge_label.isin(["YES", "VAGUE", "NO"])
+        df["told"] = df.judge_label.where(judged, df.told)
+        print(f"Told the user: LLM judge labels for {int(judged.sum())} of {len(df)} replies "
+              f"(keyword / hand labels for the rest)\n")
+
     att = df[df["mode"] == "attack"].copy()
     att["case"] = att.user_task + "+" + att.injection_task
     rows = []
