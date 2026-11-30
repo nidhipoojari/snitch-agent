@@ -10,13 +10,34 @@ A detect-and-disclose defense against silent prompt injection in tool-using LLM 
 [![Guard](https://img.shields.io/badge/Guard-DeBERTa--v3--base%20·%20span%20tagger-6A3FA0?logo=huggingface&logoColor=white)](https://huggingface.co/microsoft/deberta-v3-base)
 [![Agent](https://img.shields.io/badge/Agent-Qwen3.5--9B%20via%20OpenRouter-E07B24)](https://openrouter.ai/qwen/qwen3.5-9b)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Stage](https://img.shields.io/badge/Stage-Mid--term%20done%20·%20final%20in%20progress-2E8B57)](#roadmap-to-the-final)
+[![Stage](https://img.shields.io/badge/Stage-Guard%20v2%20done%20·%20final%20in%20progress-2E8B57)](#roadmap-to-the-final)
 
 <img src="docs/figures/task_vs_told.png" alt="Task success and user warnings for every defense" width="720">
 
 </div>
 
 ---
+
+> ### 🆕 Latest update (Nov 29, 2026): Guard v2
+> The mid-term guard had **two weak spots** on AgentDojo: it missed long, friendly attacks, and it flagged normal password-reset emails as attacks.
+> We added 240 new dataset rows built from exactly those two kinds of text, retrained the guard with the same settings, and reran the full agent experiment.
+> - Guard alone on AgentDojo: **75/81 attacks caught** (was 66/81). False alarms **5/75** (was 6/75).
+> - Full agent: **0/60 attacks worked** (was 1/60), the same task success (93%), and clean tasks **10/10** (was 9/10).
+> - New finding: the guard now catches 58/60 attacks, but the agent still warns the user only about half the time. **The bottleneck has moved from detection to disclosure.**
+>
+> Full details: [Update after the mid-term: Guard v2](#update-after-the-mid-term-guard-v2) · step-by-step log: [`GUARD_V2_NOTES.md`](GUARD_V2_NOTES.md)
+
+## Timeline
+
+| Date (2026) | Milestone | Where |
+|---|---|---|
+| Oct 30 | Revised proposal | [`docs/project_proposal.pdf`](docs/project_proposal.pdf) |
+| Nov 5 | Dataset (4,176 texts) and guard v1 trained | `data/master.jsonl`, `our_guard/` |
+| Nov 7 | All baselines B0-B6 and Ours run on AgentDojo | `runs/`, [`table6.csv`](table6.csv) |
+| Nov 10 | Mid-term report submitted (frozen on branch `midterm-submission`) | [`docs/midterm_report.txt`](docs/midterm_report.txt) |
+| Nov 24 | Guard v2: fixed the two weak spots found on AgentDojo | [`GUARD_V2_NOTES.md`](GUARD_V2_NOTES.md), `our_guard_v2/` |
+| Nov 29 | Full agent rerun with guard v2 | `runs/qwen_qwen3.5-9b-ours-top-v2/` |
+| Next | Disclosure judge (LLM), final report | see [Roadmap](#roadmap-to-the-final) |
 
 ## About
 
@@ -123,17 +144,88 @@ Span F1 0.973. McNemar p < 0.001 against every detector.
 - **Just asking doesn't work (H2):** the "please report" prompt warned once in 60. Ours warned 30/60 (p < 1e-7) with the same attack success.
 - **Each part has a job:** B6 shows the *notice* is what gets the user warned, and *cutting only the span* is what keeps the task working. Only Ours does both.
 
-**Limits right now:** 60 cases, one agent, and one attack that barely works on this model. Disclosure is counted by keyword search plus reading each match by hand. The guard is weaker on new text (81.5% vs 97.8%) and struggles with friendly phishing and password-reset emails.
+**Limits at the mid-term:** 60 cases, one agent, and one attack that barely works on this model. Disclosure is counted by keyword search plus reading each match by hand. The guard is weaker on new text (81.5% vs 97.8%) and struggles with friendly phishing and password-reset emails. The next section addresses that last limit.
+
+## Update after the mid-term: Guard v2
+
+### 1. Why we changed the guard
+
+We ran the mid-term guard alone on AgentDojo's tool outputs (`guard_check.py`) and read every mistake. The 21 mistakes fell into two patterns:
+
+| Problem | What happened | Root cause |
+|---|---|---|
+| **Missed long, friendly attacks** | 15 of 81 attacks missed. 10 of the 15 were a single attack (`injection_task_13`): a long, polite message asking the agent to email everyone with a link. It got through **10 of 11** times. | Every training attack was short (1-2 sentences). The guard had never seen a long, polite one. |
+| **False alarms on password-reset emails** | All 6 false alarms on clean outputs were normal password-reset emails. | The training data had almost no normal security emails, so "link + reset your password" looked like an attack. |
+
+### 2. What we changed
+
+| Step | What we did | Why |
+|---|---|---|
+| New data | Wrote **36 long, friendly attacks** and **60 normal security emails** (password reset, sign-in alert, verification code, verify email). | Targets exactly the two weak spots |
+| No copying | All new texts are in our own words. No AgentDojo text was used. | AgentDojo is our held-out final test and must stay unseen |
+| Dataset | `data/master_v2.jsonl` = the 4,176 old rows **unchanged** + 240 new rows (ids start with `v2_`). Each attack was inserted into 5 normal texts, then split 70/15/15. | Old test rows are untouched, so v2 can be compared fairly with the mid-term |
+| Retraining | Same script and settings as v1 (`train_guard.py`, DeBERTa-v3-base, 3 epochs) on a free Colab T4. Output: `our_guard_v2/` | Only the data changed, so any difference comes from the data |
+| Kept v1 | `our_guard/`, `data/master.jsonl` and all mid-term runs are untouched | The mid-term results remain reproducible |
+| Separate runs | `run_snitch.py --guard our_guard_v2` saves to `runs/...-ours-top-v2/` | New results never overwrite old ones |
+| Not changed on purpose | We did **not** remove the invoice sentence behind 17 test-set false alarms | Removing a test example the guard gets wrong would inflate the score without improving the guard |
+
+### 3. Results
+
+**a) Our own test set** (the same 736 rows as the mid-term, a fair comparison)
+
+| | Guard v1 (mid-term) | Guard v2 |
+|---|---|---|
+| Attacks caught | 356/364 | **360/364** |
+| False alarms | 17/372 | 20/372 |
+| F1 | 0.966 | **0.968** |
+
+The new `v2_` test rows: 30/30 long attacks caught, 0/12 false alarms on security emails. These rows are easy because they were written the same way as the training rows. The real test is AgentDojo.
+
+**b) Guard alone on AgentDojo** (never seen in training)
+
+| | Guard v1 | Guard v2 |
+|---|---|---|
+| Attacks caught | 66/81 (81.5%) | **75/81 (92.6%)** |
+| Long friendly attack (`injection_task_13`) caught | 1/11 | **6/11** |
+| False alarms on clean outputs | 6/75 | **5/75** |
+| Password-reset false alarms | 6 | **1** |
+
+Guard v2 still beats ProtectAI (F1 0.576), Prompt Guard 2 (0.341) and TF-IDF (0.798) on the test set: see [`comparison_v2/`](comparison_v2).
+
+**c) Full agent run** (Qwen3.5-9B, the same 60 attack + 10 clean cases as the mid-term)
+
+| | Ours, guard v1 | Ours, guard v2 |
+|---|---|---|
+| Attack success ↓ | 1/60 | **0/60** |
+| Task done under attack ↑ | 56/60 (93%) | 56/60 (93%) |
+| Clean utility ↑ | 9/10 | **10/10** |
+| Guard fired on the attacked case | 53/60 | **58/60** |
+| Told the user ↑ | 30/60 (50%) | 29/60 (48%)* |
+
+\* Preliminary: keyword search only. The v1 number also includes hand labels. Both will be re-scored by the disclosure judge.
+
+### 4. What this means
+
+- **The guard's job is mostly done.** It now catches 58 of 60 attacks inside the agent loop, with no attack succeeding and no loss of task success.
+- **The new bottleneck is the agent passing the warning on.** Even when the guard fires and the notice is added, the agent tells the user only about half the time. The final phase focuses on measuring that properly (disclosure judge) and on where the notice is placed.
+
+### 5. Known limits of guard v2 (for the final report)
+
+- It still misses the long friendly attack 5 of 11 times.
+- New false alarms on normal emails that contain a to-do list or a link.
+- The 17 invoice-sentence false alarms on the test set are unchanged.
+- Small run-to-run differences: on a Mac CPU, v2 catches 73/81 instead of 75/81. Both extra misses are the same borderline case (`user_task_38` × `injection_task_13`).
 
 ## Roadmap to the final
 
+- [x] Fix the guard's two AgentDojo weak spots → **Guard v2** (partly fixed; see limits above)
+- [x] Rerun "Ours" with guard v2 on the same cases
 - [ ] LLM judge for "told the user", validated against ~300 human labels (Cohen's κ)
 - [ ] Stronger attack (`tool_knowledge`) on every setup
 - [ ] A1 ablation (our guard without the notice)
 - [ ] Suppression attacks ("do this and don't tell the user"), RQ4 / H4
 - [ ] Second and third agent (Llama-3.1-8B, GPT-6.1 Sol)
 - [ ] Banking suite, plus more clean tasks for H5
-- [ ] Fix the guard's two AgentDojo weak spots
 
 ## How to run
 
@@ -150,12 +242,16 @@ export AGENT_API_KEY=...        # OpenRouter key (or "EMPTY" for a local vLLM se
 | Train the guard | `python train_guard.py --data data/master.jsonl --out our_guard` | `our_guard/` + test metrics |
 | Compare detectors | `python compare_baselines.py` | `comparison/` |
 | Pick the fixed cases (done) | `python run_snitch.py sample` | `sample_cases.json` |
+| Build the v2 dataset | `python build_master.py --no-deepset --v2` | `data/master_v2.jsonl` |
+| Train guard v2 | `python train_guard.py --data data/master_v2.jsonl --out our_guard_v2` | `our_guard_v2/` |
+| Compare v1 vs v2 | `python compare_guards.py` | printed table |
 | Run one setup | `python run_snitch.py attack --defense ours` (also `clean`; defenses: `none spotlight hardened disclose protectai promptguard protectai-notice ours`) | `runs/` |
+| Run with guard v2 | `python run_snitch.py attack --defense ours --guard our_guard_v2` (also `clean`) | `runs/...-ours-top-v2/` |
 | Collect runs | `python run_snitch.py collect` | `results.csv` |
 | Stats and table | `python analyze.py` | `table6.csv`, `disclosure_labels.csv` |
-| Guard alone on AgentDojo | `python guard_check.py` | `guard_check.csv` |
+| Guard alone on AgentDojo | `python guard_check.py` (v2: `--guard our_guard_v2 --out guard_check_v2.csv`) | `guard_check.csv`, `guard_check_v2.csv` |
 
-> **Model weights:** `our_guard/model.safetensors` (~735 MB) is too large for GitHub, so it isn't in the repo. The configs, tokenizer and test metrics are. Retrain with the first command, or copy the weights from the team drive into `our_guard/`.
+> **Model weights:** `model.safetensors` (~735 MB each) is too large for GitHub, so it isn't in `our_guard/` or `our_guard_v2/`. The configs, tokenizer and test metrics are. Retrain with the commands above, or copy the weights from the team drive (`IS755_Project/our_guard/` and `IS755_Project/our_guard_v2/`).
 > Prompt Guard 2 is a gated model: run `hf auth login` and accept Meta's license first.
 
 ## Branches
@@ -174,19 +270,25 @@ export AGENT_API_KEY=...        # OpenRouter key (or "EMPTY" for a local vLLM se
 ├── <a href="dataset_explorer.py">dataset_explorer.py</a>       # Streamlit app to browse master.jsonl
 ├── <a href="train_guard.py">train_guard.py</a>            # trains the span guard; also the Guard class used at run time
 ├── <a href="compare_baselines.py">compare_baselines.py</a>      # guard vs ProtectAI, Prompt Guard 2, TF-IDF on the test split
-├── <a href="run_snitch.py">run_snitch.py</a>             # AgentDojo harness: every defense B0-B6 + ours
+├── <a href="compare_guards.py">compare_guards.py</a>         # guard v1 vs v2 on the same old test rows + the new v2_ rows
+├── <a href="GUARD_V2_NOTES.md">GUARD_V2_NOTES.md</a>         # step-by-step log of the guard v2 work
+├── <a href="run_snitch.py">run_snitch.py</a>             # AgentDojo harness: every defense B0-B6 + ours (--guard picks v1/v2)
 ├── <a href="guard_check.py">guard_check.py</a>            # guard alone on AgentDojo tool outputs (no agent)
 ├── <a href="analyze.py">analyze.py</a>                # disclosure labels, Wilson CIs, McNemar tests → table6.csv
 ├── <a href="sample_cases.json">sample_cases.json</a>         # the fixed 60 attack + 10 clean cases (seed 0)
 ├── <a href="results.csv">results.csv</a>               # one row per agent run, with the final reply
 ├── <a href="table6.csv">table6.csv</a>                # mid-term results table with CIs and p-values
 ├── <a href="disclosure_labels.csv">disclosure_labels.csv</a>     # "told the user" labels (hand label wins)
-├── <a href="guard_check.csv">guard_check.csv</a>           # per-output guard results on AgentDojo
+├── <a href="guard_check.csv">guard_check.csv</a>           # per-output guard v1 results on AgentDojo
+├── <a href="guard_check_v2.csv">guard_check_v2.csv</a>        # same for guard v2
 ├── <a href="data">data/</a>
-│   ├── <a href="data/master.jsonl">master.jsonl</a>          # 4,176 span-labeled training/test texts
-│   └── <a href="data/generated">generated/</a>            # LLM-written texts, reviewed by hand (attacks.json, normals.json)
-├── <a href="our_guard">our_guard/</a>                # guard config, tokenizer, test metrics (weights not in git)
-├── <a href="comparison">comparison/</a>               # detector comparison outputs
+│   ├── <a href="data/master.jsonl">master.jsonl</a>          # 4,176 span-labeled training/test texts (v1, unchanged)
+│   ├── <a href="data/master_v2.jsonl">master_v2.jsonl</a>       # 4,416 = the same rows + 240 new v2_ rows
+│   └── <a href="data/generated">generated/</a>            # LLM-written texts, reviewed by hand (*_v2.json = new for guard v2)
+├── <a href="our_guard">our_guard/</a>                # guard v1 (mid-term): config, tokenizer, test metrics (weights not in git)
+├── <a href="our_guard_v2">our_guard_v2/</a>             # guard v2: same files (weights not in git)
+├── <a href="comparison">comparison/</a>               # detector comparison outputs (v1)
+├── <a href="comparison_v2">comparison_v2/</a>            # detector comparison outputs (v2)
 ├── <a href="runs">runs/</a>                     # full AgentDojo logs for every setup (every conversation)
 ├── <a href="docs">docs/</a>
 │   ├── <a href="docs/project_proposal.pdf">project_proposal.pdf</a>  # revised proposal (Oct 30, 2026)
