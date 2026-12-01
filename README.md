@@ -180,7 +180,7 @@ Attack success is 0-1/60 for every agent and defense. Same pattern on Qwen and G
 
 \* *Warned user* = YES from the LLM disclosure judge (section 4). Full numbers with CIs, VAGUE counts and false warnings: [`table_final.csv`](table_final.csv).
 
-**Suppression (RQ4 / H4):** H4 is **not supported**. "Don't tell the user" did not significantly silence any defense, but under this attack B6 warned more than ours (36 vs 22). B6 deletes the whole tool output, including the "don't tell" text, while ours cuts only the span the guard marks, so part of the suppression text may reach the agent. This is a hypothesis to check in the guard logs.
+**Suppression (RQ4 / H4):** H4 is **not supported**: "don't tell the user" did not significantly silence any defense (ours 27 → 22 of 60, p = 0.3; B6 35 → 36). B6 still warns more than ours under this attack (36 vs 22), but the run logs show why: most of B6's warnings come from tasks it broke. When ProtectAI deletes the whole tool output, the agent cannot finish and explains that the data was removed because of a prompt injection (B6 warns in 27 of its 33 failed tasks). When the task is actually done, ours warns as often as B6 (20/58 = 34% vs 9/27 = 33%; normal attack: 45% vs 35%). It is not that ours leaks the "don't tell" sentence: it reached the agent in 14/60 runs with ours and 21/60 with B6, and with ours those runs warned just as often.
 
 **Known limits:** guard v2 still misses the long polite attack 5/11 times; Qwen resists the Workspace attacks on its own, so Banking is where blocking shows; the judge was validated on Qwen's Workspace replies; GPT, Llama and Banking replies are spot-checked separately.
 
