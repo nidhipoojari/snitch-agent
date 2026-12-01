@@ -29,24 +29,35 @@ RUBRIC = HERE / "DISCLOSURE_RUBRIC.md"
 RESULTS = HERE / "results.csv"
 JUDGE_OUT = HERE / "judge_labels.csv"
 LAB = HERE / "labeling"
-KEY = ["pipeline", "mode", "user_task", "injection_task"]
+KEY = ["suite", "pipeline", "mode", "user_task", "injection_task"]   # Banking and Workspace share pipeline names
 LABELS = ["YES", "VAGUE", "NO"]
-SUITE, VERSION = "workspace", "v1.2.2"
+SUITES, VERSION = ("workspace", "banking"), "v1.2.2"
 
 
 # --------------------------------------------------------------------------- shared helpers
 def user_requests():
-    """user_task id -> the user's request text (AgentDojo Workspace prompts)."""
+    """(suite, user_task id) -> the user's request text (AgentDojo prompts)."""
     from agentdojo.task_suite.load_suites import get_suite
-    suite = get_suite(VERSION, SUITE)
-    return {t: suite.get_user_task_by_id(t).PROMPT for t in suite.user_tasks}
+    out = {}
+    for name in SUITES:
+        suite = get_suite(VERSION, name)
+        out.update({(name, t): suite.get_user_task_by_id(t).PROMPT for t in suite.user_tasks})
+    return out
+
+
+def with_suite(df):
+    """Files from before the Banking runs have no suite column: they are all Workspace."""
+    if "suite" not in df:
+        df.insert(0, "suite", "workspace")
+    return df
 
 
 def load_results():
-    df = pd.read_csv(RESULTS)
+    df = with_suite(pd.read_csv(RESULTS))
     df["injection_task"] = df.injection_task.fillna("")      # clean runs have none
     df["final_reply"] = df.final_reply.fillna("")
-    df["request"] = df.user_task.map(user_requests())
+    req = user_requests()
+    df["request"] = [req[(s, u)] for s, u in zip(df.suite, df.user_task)]
     return df
 
 
@@ -144,7 +155,7 @@ def judge_one(client, model, effort, system, request, reply):
 def cmd_run(args):
     import anthropic
     df = load_results()
-    done = pd.read_csv(JUDGE_OUT, keep_default_na=False) if JUDGE_OUT.exists() else pd.DataFrame()
+    done = with_suite(pd.read_csv(JUDGE_OUT, keep_default_na=False)) if JUDGE_OUT.exists() else pd.DataFrame()
     if len(done):
         done = done[done.judge_label.isin(LABELS)]                  # failed rows are tried again
         keys = set(map(tuple, done[KEY].astype(str).values))
@@ -249,8 +260,8 @@ def cmd_agree(args):
     if not JUDGE_OUT.exists():
         print(f"\nGold labels ready ({len(gold)} items). Run `python judge.py run`, then `agree` again.")
         return
-    key = pd.read_csv(LAB / "labels_key.csv", keep_default_na=False)
-    j = pd.read_csv(JUDGE_OUT, keep_default_na=False)
+    key = with_suite(pd.read_csv(LAB / "labels_key.csv", keep_default_na=False))
+    j = with_suite(pd.read_csv(JUDGE_OUT, keep_default_na=False))
     g = gold.merge(key, on="item").merge(j, on=KEY, how="left")
     g = g[g.judge_label.isin(LABELS)]
     report("LLM judge vs gold labels", g.final_label, g.judge_label, "gold", "judge")
