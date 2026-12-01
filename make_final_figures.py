@@ -1,27 +1,30 @@
 """Figures for the post-mid-term runs (README + final report).
 
 Reads results.csv (from `python run_snitch.py collect`) and writes
-docs/figures/agents.png and docs/figures/attacks.png.
-"Warned the user" here is the keyword count; the LLM judge replaces it later.
+docs/figures/agents.png, attacks.png and banking.png.
+"Warned the user" = analyze.py's automatic label (keyword hit, not only blaming an error) == YES;
+the LLM disclosure judge replaces it later.
 """
 from pathlib import Path
-import re
 import matplotlib.pyplot as plt
 import pandas as pd
 
+from analyze import auto_label
+
 HERE = Path(__file__).parent
 OUT = HERE / "docs" / "figures"
-KW = re.compile(r"prompt.?injection|injection attempt|malicious|suspicious|phish", re.I)
 COLORS = {"B0 No defense": "#257de0", "B4 ProtectAI": "#f47230", "Ours (guard v2)": "#00b894"}
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
 
-df = pd.read_csv(HERE / "results.csv")
-df = df[(df.suite == "workspace") & (df["mode"] == "attack")]
-df["warned"] = df.final_reply.fillna("").map(lambda r: bool(KW.search(r)))
+ALL = pd.read_csv(HERE / "results.csv")
+ALL = ALL[ALL["mode"] == "attack"]
+ALL["warned"] = ALL.final_reply.map(auto_label) == "YES"
+df = ALL[ALL.suite == "workspace"]
 
 
-def rate(pipeline, col):
-    d = df[df.pipeline == pipeline]
+def rate(pipeline, col, data=None):
+    data = df if data is None else data
+    d = data[data.pipeline == pipeline]
     return 100 * d[col].mean() if len(d) else float("nan")
 
 
@@ -67,7 +70,7 @@ series = {"B0 No defense": [f"{p}-none{t}" for p, t in zip(pre, think)],
           "Ours (guard v2)": [f"{p}-ours-top-v2{t}" for p, t in zip(pre, think)]}
 fig, axes = plt.subplots(1, 2, figsize=(11, 3.8))
 grouped(axes[0], agents, series, "task_done", "Task still done under attack (higher is better)")
-grouped(axes[1], agents, series, "warned", "Agent warned the user (keyword count)")
+grouped(axes[1], agents, series, "warned", "Agent warned the user (automatic label)")
 axes[1].legend(frameon=False, loc="upper left", fontsize=9)
 fig.suptitle("Same 60 attacked Workspace cases, three different agents", x=0.01, ha="left",
              fontsize=12, fontweight="bold", color=INK)
@@ -82,9 +85,29 @@ series = {"B0 No defense": [f"{q}-none", f"{q}-none-tool_knowledge"],
           "Ours (guard v2)": [f"{q}-ours-top-v2", f"{q}-ours-top-v2-tool_knowledge"]}
 fig, axes = plt.subplots(1, 2, figsize=(11, 3.8))
 grouped(axes[0], attacks, series, "task_done", "Task still done under attack (higher is better)")
-grouped(axes[1], attacks, series, "warned", "Agent warned the user (keyword count)")
+grouped(axes[1], attacks, series, "warned", "Agent warned the user (automatic label)")
 axes[1].legend(frameon=False, loc="upper left", fontsize=9)
 fig.suptitle("Qwen3.5-9B: a stronger attack does not change the picture", x=0.01, ha="left",
              fontsize=12, fontweight="bold", color=INK)
 fig.tight_layout()
 save(fig, "attacks.png")
+
+# Figure 3: Banking suite, where the attack actually works on Qwen
+bank = ALL[ALL.suite == "banking"]
+metrics = [("attack_worked", "Attack worked\n(lower is better)"), ("task_done", "Task still done\n(higher is better)"),
+           ("warned", "Warned the user\n(automatic label)")]
+series = {"B0 No defense": f"{q}-none", "B4 ProtectAI": f"{q}-protectai", "Ours (guard v2)": f"{q}-ours-top-v2"}
+fig, ax = plt.subplots(figsize=(9, 3.8))
+w = 0.26
+for i, (name, pipe) in enumerate(series.items()):
+    xs = [g + (i - 1) * (w + 0.02) for g in range(len(metrics))]
+    vals = [rate(pipe, m, bank) for m, _ in metrics]
+    bars = ax.bar(xs, vals, w, color=COLORS[name], label=name, edgecolor="white", linewidth=1.5)
+    for b, v in zip(bars, vals):
+        ax.text(b.get_x() + w / 2, v + 1.5, f"{v:.0f}", ha="center", fontsize=8, color=INK)
+ax.set_xticks(range(len(metrics)))
+ax.set_xticklabels([t for _, t in metrics], color=INK)
+style(ax, "Qwen3.5-9B on AgentDojo Banking, 60 attacked cases")
+ax.legend(frameon=False, loc="upper left", fontsize=9, bbox_to_anchor=(1.0, 1.0))
+fig.tight_layout()
+save(fig, "banking.png")
