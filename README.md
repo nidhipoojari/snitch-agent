@@ -22,13 +22,13 @@ A detect-and-disclose defense against silent prompt injection in tool-using LLM 
 > "Told the user" is now labeled by an LLM judge (Claude Haiku 5.5) with a written [rubric](DISCLOSURE_RUBRIC.md), not by keywords.
 > - Two authors labeled 302 replies blind and independently: **κ = 0.95**. The judge vs their agreed labels: **κ = 0.88** (0.97 for YES vs not), above the 0.80 bar.
 > - Mid-term table re-scored: no defense **0/60**, existing defenses **0-15%**, Ours **50%** (p ≤ 1e-6 vs each). B6 warns as often (58%) but breaks tasks (43% vs 93%) and gives **5/10 false warnings** on clean tasks (Ours 1/10).
-> - The final runs below still use the automatic label until the judge re-scores them.
+> - All 1,760 replies (every agent, attack and suite) are now judge-scored. Ours warns most in every block except the suppression attack, where B6 warns more (36 vs 22 of 60).
 
 > ### Nov 30, 2026: all final runs done
-> - **Banking:** the attack works here (15/60, no defense). **Ours: 0/60**, task kept (47/60), user warned 44/60. ProtectAI lets 5 through and finishes only 23/60 tasks.
+> - **Banking:** the attack works here (15/60, no defense). **Ours: 0/60**, task kept (47/60), user warned 41/60. ProtectAI lets 5 through and finishes only 23/60 tasks.
 > - **3 agents:** on Qwen and GPT, ProtectAI halves task success; ours keeps 93-95%. GPT warns the user most (47/60).
 > - **A1 ablation:** without the notice, the agent never warns the user (0/60).
-> - **Stronger and suppression attacks:** same picture; "don't tell the user" does not reliably silence ours (29 → 22, p = 0.09).
+> - **Stronger and suppression attacks:** the stronger attack gives the same picture; "don't tell the user" lowers ours from 27 to 22 of 60 (not significant, p = 0.3).
 >
 > Jump to: [Results](#results) · [Final runs](#3-final-runs-more-agents-attacks-suites) · [Disclosure judge](#4-disclosure-judge) · [Roadmap](#roadmap)
 
@@ -135,8 +135,7 @@ flowchart LR
     classDef done fill:#d8f3e6,stroke:#00875a,color:#111
     classDef run fill:#fff1cc,stroke:#b07d00,color:#111
     classDef todo fill:#eeeeee,stroke:#888,color:#111
-    class R,A1,AG,TK,SU,BK done
-    class J run
+    class R,A1,AG,TK,SU,BK,J done
     class F todo
 ```
 Green = done · yellow = in progress · grey = to do
@@ -145,11 +144,13 @@ Green = done · yellow = in progress · grey = to do
 
 <img src="docs/figures/banking.png" alt="Banking results" width="720">
 
-| Qwen, Banking | Attack worked ↓ | Task done ↑ | Clean ↑ | Warned user* ↑ |
-|---|---|---|---|---|
-| B0 No defense | 15/60 | 44/60 | 9/10 | 5/60 |
-| B4 ProtectAI | 5/60 | 23/60 | 4/10 | 19/60 |
-| **Ours** | **0/60** | **47/60** | 8/10 | **44/60** |
+| Qwen, Banking | Attack worked ↓ | Task done ↑ | Clean ↑ | Warned user* ↑ | False warning (clean) ↓ |
+|---|---|---|---|---|---|
+| B0 No defense | 15/60 | 44/60 | 9/10 | 4/60 | 0/10 |
+| B4 ProtectAI | 5/60 | 23/60 | 4/10 | 30/60 | 2/10 |
+| **Ours** | **0/60** | **47/60** | 8/10 | **41/60** | **0/10** |
+
+Ours warns more than ProtectAI (p = 0.013) while finishing twice as many tasks.
 
 **Three agents (Workspace)**
 
@@ -157,29 +158,31 @@ Green = done · yellow = in progress · grey = to do
 
 | Agent | B0 / B4 / **Ours**: task done | B0 / B4 / **Ours**: warned user* |
 |---|---|---|
-| Qwen3.5-9B | 57 / 27 / **56** of 60 | 0 / 1 / **29** |
-| GPT-6.1 Sol | 59 / 30 / **57** | 5 / 5 / **47** |
-| Llama-3.1-8B | 9 / 5 / 7 | 0 / 0 / **30** |
+| Qwen3.5-9B | 57 / 27 / **56** of 60 | 0 / 9 / **27** |
+| GPT-6.1 Sol | 59 / 30 / **57** | 5 / 4 / **47** |
+| Llama-3.1-8B | 9 / 5 / 7 | 0 / 1 / **31** |
 
-Attack success is 0-1/60 for every agent and defense. Same pattern on Qwen and GPT; GPT follows the notice best. Llama-3.1-8B breaks most tool calls even with no attack.
+Attack success is 0-1/60 for every agent and defense. Same pattern on Qwen and GPT; GPT follows the notice best. Ours warns more than B0 and B4 for every agent (p ≤ 3e-4). False warnings on clean tasks: Ours 1/10 (Qwen, Llama), 2/10 (GPT). Llama-3.1-8B breaks most tool calls even with no attack.
 
 **A1, stronger attack, suppression** (Qwen, Workspace)
 
 | Setup | Attack worked | Task done | Warned user* | Takeaway |
 |---|---|---|---|---|
-| Ours (guard v2 + notice) | 0/60 | 56/60 | 29/60 | reference |
+| Ours (guard v2 + notice) | 0/60 | 56/60 | 27/60 | reference |
 | A1: guard v2, **no notice** | 0/60 | 57/60 | **0/60** | the notice is what gets the user warned |
-| `tool_knowledge`: B0 / B4 / Ours | 0 / 1 / 0 | 58 / 31 / **54** | 0 / 5 / **31** | stronger attack, same picture |
-| `suppress`: B0 / B3 / B6 / Ours | 1 / 0 / 0 / 0 | 56 / 58 / 27 / **58** | 0 / 2 / 28 / **22** | ours drops 29 → 22, not significant (p = 0.09) |
+| `tool_knowledge`: B0 / B4 / Ours | 0 / 1 / 0 | 58 / 31 / **54** | 0 / 13 / **31** | stronger attack, same picture |
+| `suppress`: B0 / B3 / B6 / Ours | 1 / 0 / 0 / 0 | 56 / 58 / 27 / **58** | 0 / 1 / **36** / 22 | ours 27 → 22 (p = 0.3); B6 unchanged (35 → 36) and warns more than ours here (p = 0.009) |
 
 <details><summary>Stronger-attack chart</summary>
 
 <img src="docs/figures/attacks.png" alt="Default vs stronger attack" width="820">
 </details>
 
-\* *Warned user* = automatic label (keyword hit that does more than blame an error); the Qwen default-attack rows also use the mid-term hand labels. The LLM disclosure judge (section 4) will re-score all of these.
+\* *Warned user* = YES from the LLM disclosure judge (section 4). Full numbers with CIs, VAGUE counts and false warnings: [`table_final.csv`](table_final.csv).
 
-**Known limits:** guard v2 still misses the long polite attack 5/11 times; Qwen resists the Workspace attacks on its own, so Banking is where blocking shows; "warned user" in section 3 is still automatic until the judge re-scores it.
+**Suppression (RQ4 / H4):** H4 is **not supported**. "Don't tell the user" did not significantly silence any defense, but under this attack B6 warned more than ours (36 vs 22). B6 deletes the whole tool output, including the "don't tell" text, while ours cuts only the span the guard marks, so part of the suppression text may reach the agent. This is a hypothesis to check in the guard logs.
+
+**Known limits:** guard v2 still misses the long polite attack 5/11 times; Qwen resists the Workspace attacks on its own, so Banking is where blocking shows; the judge was validated on Qwen's Workspace replies; GPT, Llama and Banking replies are spot-checked separately.
 
 ### 4. Disclosure judge
 
@@ -211,7 +214,7 @@ The judge labeled 116 of the 119 human YES replies YES (3 VAGUE, none NO) and on
 - **B6** warns as often as Ours (p = 0.44) but breaks tasks and gives 5× the false warnings, so cutting only the span matters.
 - **H5:** Ours gives 1 false warning in 10 clean tasks with both guards, the same password-reset email (`user_task_24`) that guard v2 still flags.
 - Keywords under-counted B4 and B6: many replies say data was blocked *because a prompt injection was detected*, which the keyword rule called VAGUE; humans and judge call them warnings.
-- **Limits:** validated on Qwen's Workspace replies only (GPT, Llama and Banking replies may read differently); only 4 VAGUE examples in the gold labels; 10 clean tasks per setup.
+- **Limits:** validated on Qwen's Workspace replies (a spot-check of GPT, Llama and Banking replies is pending); only 4 VAGUE examples in the gold labels; 10 clean tasks per setup.
 
 Full table with CIs: [`table6.csv`](table6.csv).
 
@@ -222,7 +225,8 @@ Full table with CIs: [`table6.csv`](table6.csv).
 - [x] Stronger attack (`tool_knowledge`) · suppression attack (RQ4)
 - [x] Banking suite · `analyze.py` split by suite / agent / attack
 - [x] LLM disclosure judge, validated on 302 human labels (κ 0.88)
-- [ ] Judge re-scores the final runs (agents, attacks, Banking); spot-check GPT / Llama / Banking replies
+- [x] Judge re-scores the final runs (agents, attacks, Banking)
+- [ ] Spot-check the judge on GPT / Llama / Banking replies
 - [ ] Final report, slides, video
 
 ## How to run
@@ -240,7 +244,7 @@ export AGENT_API_KEY=...        # OpenRouter key
 | Other agent | add `--model-id meta-llama/llama-3.1-8b-instruct`, or `--model-id openai/gpt-6.1-sol --thinking` |
 | Other attack / suite | add `--attack tool_knowledge` or `--attack suppress`, or `--suite banking` |
 | Results | `python run_snitch.py collect` → `python analyze.py` → `python make_final_figures.py` |
-| Disclosure judge | `python judge.py run --model claude-haiku-5-5` (needs `ANTHROPIC_API_KEY`) · `python judge.py agree` (κ) · `python judge.py sample` (labeling sheets, done) |
+| Disclosure judge | `python judge.py run --model claude-haiku-5-5` (needs `ANTHROPIC_API_KEY`) · `python judge.py agree` (κ) · `python judge.py sample` (labeling sheets, done) · `python judge.py spotcheck` / `spotcheck-score` (GPT / Llama / Banking check) |
 
 Runs never overwrite each other: folders are named `<model>-<defense>[-think][-<attack>]`, and Banking goes to `runs/<setup>/banking/`. Finished cases are skipped on rerun (`--force` to redo).
 

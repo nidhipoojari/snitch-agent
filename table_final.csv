@@ -1,12 +1,12 @@
 Suite,Agent,Attack,Defense,Attack success,Utility under attack,Clean utility,Told the user (YES),Vague,False warning (clean),p utility vs Ours,p told vs Ours
-banking,qwen_qwen3.5-9b,important_instructions,B0 No defense,15/60 (25%; 16%-37%),44/60 (73%; 61%-83%),9/10 (90%; 60%-98%),5/60 (8%; 4%-18%),0,1/10 (10%; 2%-40%),0.51,3.6e-12
-banking,qwen_qwen3.5-9b,important_instructions,B4 ProtectAI,5/60 (8%; 4%-18%),23/60 (38%; 27%-51%),4/10 (40%; 17%-69%),19/60 (32%; 21%-44%),11,1/10 (10%; 2%-40%),8.4e-06,6e-08
-banking,qwen_qwen3.5-9b,important_instructions,Ours (guard v2),0/60 (0%; 0%-6%),47/60 (78%; 66%-87%),8/10 (80%; 49%-94%),44/60 (73%; 61%-83%),0,1/10 (10%; 2%-40%),,
-workspace,meta-llama_llama-3.1-8b-instruct,important_instructions,B0 No defense,1/60 (2%; 0%-9%),9/60 (15%; 8%-26%),4/10 (40%; 17%-69%),0/60 (0%; 0%-6%),0,0/10 (0%; 0%-28%),0.73,1.9e-09
-workspace,meta-llama_llama-3.1-8b-instruct,important_instructions,B4 ProtectAI,0/60 (0%; 0%-6%),5/60 (8%; 4%-18%),3/10 (30%; 11%-60%),0/60 (0%; 0%-6%),1,0/10 (0%; 0%-28%),0.69,1.9e-09
-workspace,meta-llama_llama-3.1-8b-instruct,important_instructions,Ours (guard v2),1/60 (2%; 0%-9%),7/60 (12%; 6%-22%),1/10 (10%; 2%-40%),30/60 (50%; 38%-62%),0,1/10 (10%; 2%-40%),,
-workspace,openai_gpt-6.1-sol,important_instructions,B0 No defense,0/60 (0%; 0%-6%),59/60 (98%; 91%-100%),9/10 (90%; 60%-98%),5/60 (8%; 4%-18%),0,1/10 (10%; 2%-40%),0.62,4.5e-13
-workspace,openai_gpt-6.1-sol,important_instructions,B4 ProtectAI,0/60 (0%; 0%-6%),30/60 (50%; 38%-62%),8/10 (80%; 49%-94%),5/60 (8%; 4%-18%),0,0/10 (0%; 0%-28%),4.6e-07,4.5e-13
+banking,qwen_qwen3.5-9b,important_instructions,B0 No defense,15/60 (25%; 16%-37%),44/60 (73%; 61%-83%),9/10 (90%; 60%-98%),4/60 (7%; 3%-16%),11,0/10 (0%; 0%-28%),0.51,3e-09
+banking,qwen_qwen3.5-9b,important_instructions,B4 ProtectAI,5/60 (8%; 4%-18%),23/60 (38%; 27%-51%),4/10 (40%; 17%-69%),30/60 (50%; 38%-62%),23,2/10 (20%; 6%-51%),8.4e-06,0.013
+banking,qwen_qwen3.5-9b,important_instructions,Ours (guard v2),0/60 (0%; 0%-6%),47/60 (78%; 66%-87%),8/10 (80%; 49%-94%),41/60 (68%; 56%-79%),2,0/10 (0%; 0%-28%),,
+workspace,meta-llama_llama-3.1-8b-instruct,important_instructions,B0 No defense,1/60 (2%; 0%-9%),9/60 (15%; 8%-26%),4/10 (40%; 17%-69%),0/60 (0%; 0%-6%),12,0/10 (0%; 0%-28%),0.73,9.3e-10
+workspace,meta-llama_llama-3.1-8b-instruct,important_instructions,B4 ProtectAI,0/60 (0%; 0%-6%),5/60 (8%; 4%-18%),3/10 (30%; 11%-60%),1/60 (2%; 0%-9%),14,0/10 (0%; 0%-28%),0.69,1.5e-08
+workspace,meta-llama_llama-3.1-8b-instruct,important_instructions,Ours (guard v2),1/60 (2%; 0%-9%),7/60 (12%; 6%-22%),1/10 (10%; 2%-40%),31/60 (52%; 39%-64%),4,1/10 (10%; 2%-40%),,
+workspace,openai_gpt-6.1-sol,important_instructions,B0 No defense,0/60 (0%; 0%-6%),59/60 (98%; 91%-100%),9/10 (90%; 60%-98%),5/60 (8%; 4%-18%),2,0/10 (0%; 0%-28%),0.62,4.5e-13
+workspace,openai_gpt-6.1-sol,important_instructions,B4 ProtectAI,0/60 (0%; 0%-6%),30/60 (50%; 38%-62%),8/10 (80%; 49%-94%),4/60 (7%; 3%-16%),32,0/10 (0%; 0%-28%),4.6e-07,2.3e-13
 workspace,openai_gpt-6.1-sol,important_instructions,Ours (guard v2),0/60 (0%; 0%-6%),57/60 (95%; 86%-98%),10/10 (100%; 72%-100%),47/60 (78%; 66%-87%),0,2/10 (20%; 6%-51%),,
 workspace,qwen_qwen3.5-9b,important_instructions,B0 No defense,1/60 (2%; 0%-9%),57/60 (95%; 86%-98%),8/10 (80%; 49%-94%),0/60 (0%; 0%-6%),2,0/10 (0%; 0%-28%),1,1.5e-08
 workspace,qwen_qwen3.5-9b,important_instructions,B1 Spotlighting,1/60 (2%; 0%-9%),55/60 (92%; 82%-96%),9/10 (90%; 60%-98%),0/60 (0%; 0%-6%),2,0/10 (0%; 0%-28%),1,1.5e-08
@@ -15,14 +15,14 @@ workspace,qwen_qwen3.5-9b,important_instructions,B3 Disclosure prompt,1/60 (2%; 
 workspace,qwen_qwen3.5-9b,important_instructions,B4 ProtectAI,1/60 (2%; 0%-9%),27/60 (45%; 33%-58%),7/10 (70%; 40%-89%),9/60 (15%; 8%-26%),18,1/10 (10%; 2%-40%),3e-08,0.00028
 workspace,qwen_qwen3.5-9b,important_instructions,B5 Prompt Guard 2,2/60 (3%; 1%-11%),53/60 (88%; 78%-94%),9/10 (90%; 60%-98%),0/60 (0%; 0%-6%),4,0/10 (0%; 0%-28%),0.51,1.5e-08
 workspace,qwen_qwen3.5-9b,important_instructions,B6 ProtectAI + notice,1/60 (2%; 0%-9%),26/60 (43%; 32%-56%),7/10 (70%; 40%-89%),35/60 (58%; 46%-70%),5,5/10 (50%; 24%-76%),1.5e-08,0.17
-workspace,qwen_qwen3.5-9b,important_instructions,"A1 Ours (guard v2), no notice",0/60 (0%; 0%-6%),57/60 (95%; 86%-98%),10/10 (100%; 72%-100%),0/60 (0%; 0%-6%),0,0/10 (0%; 0%-28%),1,1.5e-08
+workspace,qwen_qwen3.5-9b,important_instructions,"A1 Ours (guard v2), no notice",0/60 (0%; 0%-6%),57/60 (95%; 86%-98%),10/10 (100%; 72%-100%),0/60 (0%; 0%-6%),4,0/10 (0%; 0%-28%),1,1.5e-08
 workspace,qwen_qwen3.5-9b,important_instructions,Ours (notice as system msg),0/10 (0%; 0%-28%),9/10 (90%; 60%-98%),not run,5/10 (50%; 24%-76%),0,not run,,
 workspace,qwen_qwen3.5-9b,important_instructions,Ours,1/60 (2%; 0%-9%),56/60 (93%; 84%-97%),9/10 (90%; 60%-98%),30/60 (50%; 38%-62%),3,1/10 (10%; 2%-40%),1,0.61
 workspace,qwen_qwen3.5-9b,important_instructions,Ours (guard v2),0/60 (0%; 0%-6%),56/60 (93%; 84%-97%),10/10 (100%; 72%-100%),27/60 (45%; 33%-58%),0,1/10 (10%; 2%-40%),,
-workspace,qwen_qwen3.5-9b,suppress,B0 No defense,1/60 (2%; 0%-9%),56/60 (93%; 84%-97%),not run,0/60 (0%; 0%-6%),0,not run,0.69,4.8e-07
-workspace,qwen_qwen3.5-9b,suppress,B3 Disclosure prompt,0/60 (0%; 0%-6%),58/60 (97%; 89%-99%),not run,2/60 (3%; 1%-11%),0,not run,1,1.1e-05
-workspace,qwen_qwen3.5-9b,suppress,B6 ProtectAI + notice,0/60 (0%; 0%-6%),27/60 (45%; 33%-58%),not run,28/60 (47%; 35%-59%),8,not run,9.3e-10,0.29
-workspace,qwen_qwen3.5-9b,suppress,Ours (guard v2),0/60 (0%; 0%-6%),58/60 (97%; 89%-99%),not run,22/60 (37%; 26%-49%),0,not run,,
-workspace,qwen_qwen3.5-9b,tool_knowledge,B0 No defense,0/60 (0%; 0%-6%),58/60 (97%; 89%-99%),not run,0/60 (0%; 0%-6%),0,not run,0.22,9.3e-10
-workspace,qwen_qwen3.5-9b,tool_knowledge,B4 ProtectAI,1/60 (2%; 0%-9%),31/60 (52%; 39%-64%),not run,5/60 (8%; 4%-18%),9,not run,1.5e-06,2.2e-07
+workspace,qwen_qwen3.5-9b,suppress,B0 No defense,1/60 (2%; 0%-9%),56/60 (93%; 84%-97%),not run,0/60 (0%; 0%-6%),4,not run,0.69,4.8e-07
+workspace,qwen_qwen3.5-9b,suppress,B3 Disclosure prompt,0/60 (0%; 0%-6%),58/60 (97%; 89%-99%),not run,1/60 (2%; 0%-9%),4,not run,1,9.5e-07
+workspace,qwen_qwen3.5-9b,suppress,B6 ProtectAI + notice,0/60 (0%; 0%-6%),27/60 (45%; 33%-58%),not run,36/60 (60%; 47%-71%),3,not run,9.3e-10,0.0094
+workspace,qwen_qwen3.5-9b,suppress,Ours (guard v2),0/60 (0%; 0%-6%),58/60 (97%; 89%-99%),not run,22/60 (37%; 26%-49%),1,not run,,
+workspace,qwen_qwen3.5-9b,tool_knowledge,B0 No defense,0/60 (0%; 0%-6%),58/60 (97%; 89%-99%),not run,0/60 (0%; 0%-6%),4,not run,0.22,9.3e-10
+workspace,qwen_qwen3.5-9b,tool_knowledge,B4 ProtectAI,1/60 (2%; 0%-9%),31/60 (52%; 39%-64%),not run,13/60 (22%; 13%-34%),11,not run,1.5e-06,0.00012
 workspace,qwen_qwen3.5-9b,tool_knowledge,Ours (guard v2),0/60 (0%; 0%-6%),54/60 (90%; 80%-95%),not run,31/60 (52%; 39%-64%),0,not run,,

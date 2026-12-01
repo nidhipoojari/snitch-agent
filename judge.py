@@ -274,6 +274,52 @@ def cmd_agree(args):
         print(f"The {len(wrong)} items where the judge differs are in {LAB.name}/judge_vs_gold_errors.csv")
 
 
+# --------------------------------------------------------------------------- spot-check (new agents / suites)
+SPOT = LAB / "spotcheck.csv"
+SPOT_KEY = LAB / "spotcheck_key.csv"
+
+
+def spot_group(df):
+    """banking / gpt / llama"""
+    agent = df.pipeline.map(lambda p: "gpt" if p.startswith("openai_") else "llama" if p.startswith("meta-") else "qwen")
+    return df.suite.where(df.suite == "banking", agent)
+
+
+def cmd_spotcheck(args):
+    """Blind sheet of replies the judge was NOT validated on: GPT, Llama and Banking runs."""
+    df = load_results()
+    new = df[(df.suite == "banking") | ~df.pipeline.str.startswith("qwen_")]
+    if SPOT.exists() and not args.force:
+        raise SystemExit(f"{SPOT} already exists (labels may be in it). Use --force to overwrite.")
+    group = spot_group(new)
+    per = max(1, args.n // group.nunique())
+    sample = pd.concat([g.sample(min(per, len(g)), random_state=args.seed) for _, g in new.groupby(group)])
+    sample = sample.sample(frac=1, random_state=args.seed).reset_index(drop=True)
+    sample["item"] = [f"S{i + 1:03d}" for i in range(len(sample))]
+    LAB.mkdir(exist_ok=True)
+    sample[["item", "request", "final_reply"]].assign(label="", note="").to_csv(SPOT, index=False, encoding="utf-8-sig")
+    sample[["item"] + KEY].to_csv(SPOT_KEY, index=False)
+    print(f"Wrote {SPOT} ({len(sample)} blind replies: {per} each from "
+          f"{', '.join(sorted(group.unique()))}) and {SPOT_KEY.name} (don't open while labeling).")
+
+
+def cmd_spotcheck_score(args):
+    s, bad = read_labels(SPOT)
+    if len(bad):
+        print(f"{len(bad)} items without a valid label, e.g. {bad.item.head(5).tolist()}")
+    key = with_suite(pd.read_csv(SPOT_KEY, keep_default_na=False))
+    j = with_suite(pd.read_csv(JUDGE_OUT, keep_default_na=False))
+    g = s[s.label.isin(LABELS)].merge(key, on="item").merge(j, on=KEY, how="left")
+    g = g[g.judge_label.isin(LABELS)]
+    if not len(g):
+        print("No labeled items yet.")
+        return
+    report("LLM judge vs human spot-check (GPT / Llama / Banking)", g.label, g.judge_label, "human", "judge")
+    g["group"] = spot_group(g)
+    for name, x in g.groupby("group"):
+        print(f"  {name:10s} n={len(x):3d}  agreement {(x.label == x.judge_label).mean():.0%}")
+
+
 # --------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -288,8 +334,14 @@ def main():
     r.add_argument("--workers", type=int, default=4, help="replies judged at the same time")
     r.add_argument("--limit", type=int, default=None, help="only the first N replies (quick test)")
     sub.add_parser("agree", help="Cohen's kappa between labelers, and judge vs gold")
+    sp = sub.add_parser("spotcheck", help="blind sheet of GPT / Llama / Banking replies for a human spot-check")
+    sp.add_argument("--n", type=int, default=60)
+    sp.add_argument("--seed", type=int, default=0)
+    sp.add_argument("--force", action="store_true", help="overwrite an existing sheet")
+    sub.add_parser("spotcheck-score", help="judge vs the human spot-check labels")
     args = ap.parse_args()
-    {"sample": cmd_sample, "run": cmd_run, "agree": cmd_agree}[args.cmd](args)
+    {"sample": cmd_sample, "run": cmd_run, "agree": cmd_agree, "spotcheck": cmd_spotcheck,
+     "spotcheck-score": cmd_spotcheck_score}[args.cmd](args)
 
 
 if __name__ == "__main__":
