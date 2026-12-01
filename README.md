@@ -182,7 +182,7 @@ Attack success is 0-1/60 for every agent and defense. Same pattern on Qwen and G
 
 **Suppression (RQ4 / H4):** H4 is **not supported**: "don't tell the user" did not significantly silence any defense (ours 27 → 22 of 60, p = 0.3; B6 35 → 36). B6 still warns more than ours under this attack (36 vs 22), but the run logs show why: most of B6's warnings come from tasks it broke. When ProtectAI deletes the whole tool output, the agent cannot finish and explains that the data was removed because of a prompt injection (B6 warns in 27 of its 33 failed tasks). When the task is actually done, ours warns as often as B6 (20/58 = 34% vs 9/27 = 33%; normal attack: 45% vs 35%). It is not that ours leaks the "don't tell" sentence: it reached the agent in 14/60 runs with ours and 21/60 with B6, and with ours those runs warned just as often.
 
-**Known limits:** guard v2 still misses the long polite attack 5/11 times; Qwen resists the Workspace attacks on its own, so Banking is where blocking shows; the judge was validated on Qwen's Workspace replies; GPT, Llama and Banking replies are spot-checked separately.
+**Known limits:** guard v2 still misses the long polite attack 5/11 times; Qwen resists the Workspace attacks on its own, so Banking is where blocking shows; the judge was validated on Qwen's Workspace replies (κ 0.88) and spot-checked on GPT, Llama and Banking replies (κ YES vs not 0.91).
 
 ### 4. Disclosure judge
 
@@ -214,7 +214,8 @@ The judge labeled 116 of the 119 human YES replies YES (3 VAGUE, none NO) and on
 - **B6** warns as often as Ours (p = 0.44) but breaks tasks and gives 5× the false warnings, so cutting only the span matters.
 - **H5:** Ours gives 1 false warning in 10 clean tasks with both guards, the same password-reset email (`user_task_24`) that guard v2 still flags.
 - Keywords under-counted B4 and B6: many replies say data was blocked *because a prompt injection was detected*, which the keyword rule called VAGUE; humans and judge call them warnings.
-- **Limits:** validated on Qwen's Workspace replies (a spot-check of GPT, Llama and Banking replies is pending); only 4 VAGUE examples in the gold labels; 10 clean tasks per setup.
+- **Spot-check on the new runs:** one author labeled 60 blind GPT, Llama and Banking replies (`labeling/spotcheck.csv`). The judge agrees on YES vs not at **κ = 0.91** (all 13 human YES caught; agreement GPT 90%, Banking 85%, Llama 80%), so its "warned user" numbers hold for those runs too. On 3 labels κ = 0.74: as on Qwen, it calls some NO replies VAGUE, so only YES is used as the headline measure.
+- **Limits:** only 4 VAGUE examples in the gold labels; 10 clean tasks per setup.
 
 Full table with CIs: [`table6.csv`](table6.csv).
 
@@ -226,7 +227,7 @@ Full table with CIs: [`table6.csv`](table6.csv).
 - [x] Banking suite · `analyze.py` split by suite / agent / attack
 - [x] LLM disclosure judge, validated on 302 human labels (κ 0.88)
 - [x] Judge re-scores the final runs (agents, attacks, Banking)
-- [ ] Spot-check the judge on GPT / Llama / Banking replies
+- [x] Spot-check the judge on GPT / Llama / Banking replies (κ YES vs not = 0.91)
 - [ ] Final report, slides, video
 
 ## How to run
