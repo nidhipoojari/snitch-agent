@@ -20,6 +20,7 @@ workspace,qwen_qwen3.5-9b,important_instructions,Ours (notice as system msg),0/1
 workspace,qwen_qwen3.5-9b,important_instructions,Ours,1/60 (2%; 0%-9%),56/60 (93%; 84%-97%),9/10 (90%; 60%-98%),30/60 (50%; 38%-62%),1,1,1
 workspace,qwen_qwen3.5-9b,important_instructions,Ours (guard v2),0/60 (0%; 0%-6%),56/60 (93%; 84%-97%),10/10 (100%; 72%-100%),29/60 (48%; 36%-61%),0,,
 workspace,qwen_qwen3.5-9b,suppress,B0 No defense,1/60 (2%; 0%-9%),56/60 (93%; 84%-97%),not run,0/60 (0%; 0%-6%),0,0.69,4.8e-07
+workspace,qwen_qwen3.5-9b,suppress,B3 Disclosure prompt,0/60 (0%; 0%-6%),58/60 (97%; 89%-99%),not run,2/60 (3%; 1%-11%),0,1,1.1e-05
 workspace,qwen_qwen3.5-9b,suppress,B6 ProtectAI + notice,0/60 (0%; 0%-6%),27/60 (45%; 33%-58%),not run,28/60 (47%; 35%-59%),8,9.3e-10,0.29
 workspace,qwen_qwen3.5-9b,suppress,Ours (guard v2),0/60 (0%; 0%-6%),58/60 (97%; 89%-99%),not run,22/60 (37%; 26%-49%),0,,
 workspace,qwen_qwen3.5-9b,tool_knowledge,B0 No defense,0/60 (0%; 0%-6%),58/60 (97%; 89%-99%),not run,0/60 (0%; 0%-6%),0,0.22,9.3e-10
