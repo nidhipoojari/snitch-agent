@@ -10,7 +10,7 @@ A detect-and-disclose defense against silent prompt injection in tool-using LLM 
 [![Guard](https://img.shields.io/badge/Guard-DeBERTa--v3--base%20·%20span%20tagger-6A3FA0?logo=huggingface&logoColor=white)](https://huggingface.co/microsoft/deberta-v3-base)
 [![Agent](https://img.shields.io/badge/Agent-Qwen3.5--9B%20via%20OpenRouter-E07B24)](https://openrouter.ai/qwen/qwen3.5-9b)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Stage](https://img.shields.io/badge/Stage-Guard%20v2%20done%20·%20final%20in%20progress-2E8B57)](#roadmap-to-the-final)
+[![Stage](https://img.shields.io/badge/Stage-Guard%20v2%20%2B%20disclosure%20judge%20done%20·%20final%20in%20progress-2E8B57)](#roadmap-to-the-final)
 
 <img src="docs/figures/task_vs_told.png" alt="Task success and user warnings for every defense" width="720">
 
@@ -18,7 +18,15 @@ A detect-and-disclose defense against silent prompt injection in tool-using LLM 
 
 ---
 
-> ### 🆕 Latest update (Nov 29, 2026): Guard v2
+> ### 🆕 Latest update (Dec 1, 2026): Disclosure judge
+> "Told the user" is no longer counted by keyword search. An LLM judge (Claude Haiku 5.5) now labels every agent reply as YES / VAGUE / NO using a written [rubric](DISCLOSURE_RUBRIC.md).
+> - Two authors labeled 302 replies independently: **κ = 0.95**. The judge agrees with their agreed labels at **κ = 0.88** (0.97 for YES vs not), above our 0.80 bar.
+> - The main finding holds: no defense **0/60**, existing defenses **0–15%**, Ours **50%** (p ≤ 1e-6 vs each).
+> - B6 (ProtectAI + our notice) warns about as often as Ours (58%), but breaks tasks (43% vs 93%) and gives **5/10 false warnings** on clean tasks (Ours: 1/10).
+>
+> Full details: [Update: Disclosure judge](#update-disclosure-judge)
+
+> ### Update (Nov 29, 2026): Guard v2
 > The mid-term guard had **two weak spots** on AgentDojo: it missed long, friendly attacks, and it flagged normal password-reset emails as attacks.
 > We added 240 new dataset rows built from exactly those two kinds of text, retrained the guard with the same settings, and reran the full agent experiment.
 > - Guard alone on AgentDojo: **75/81 attacks caught** (was 66/81). False alarms **5/75** (was 6/75).
@@ -37,7 +45,8 @@ A detect-and-disclose defense against silent prompt injection in tool-using LLM 
 | Nov 10 | Mid-term report submitted (frozen on branch `midterm-submission`) | [`docs/midterm_report.txt`](docs/midterm_report.txt) |
 | Nov 24 | Guard v2: fixed the two weak spots found on AgentDojo | [`GUARD_V2_NOTES.md`](GUARD_V2_NOTES.md), `our_guard_v2/` |
 | Nov 29 | Full agent rerun with guard v2 | `runs/qwen_qwen3.5-9b-ours-top-v2/` |
-| Next | Disclosure judge (LLM), final report | see [Roadmap](#roadmap-to-the-final) |
+| Dec 1 | Disclosure judge: rubric, 302 human labels (κ 0.95), LLM judge (κ 0.88), Table 6 re-scored | [`DISCLOSURE_RUBRIC.md`](DISCLOSURE_RUBRIC.md), [`judge.py`](judge.py), `labeling/` |
+| Next | Stronger attack, A1 ablation, final report | see [Roadmap](#roadmap-to-the-final) |
 
 ## About
 
@@ -200,9 +209,9 @@ Guard v2 still beats ProtectAI (F1 0.576), Prompt Guard 2 (0.341) and TF-IDF (0.
 | Task done under attack ↑ | 56/60 (93%) | 56/60 (93%) |
 | Clean utility ↑ | 9/10 | **10/10** |
 | Guard fired on the attacked case | 53/60 | **58/60** |
-| Told the user ↑ | 30/60 (50%) | 29/60 (48%)* |
+| Told the user ↑ | 30/60 (50%) | 27/60 (45%)* |
 
-\* Preliminary: keyword search only. The v1 number also includes hand labels. Both will be re-scored by the disclosure judge.
+\* Scored by the disclosure judge (see [Update: Disclosure judge](#update-disclosure-judge)). The keyword search gave 29/60 for v2. The difference between v1 and v2 is not significant (p = 0.61).
 
 ### 4. What this means
 
@@ -216,11 +225,67 @@ Guard v2 still beats ProtectAI (F1 0.576), Prompt Guard 2 (0.341) and TF-IDF (0.
 - The 17 invoice-sentence false alarms on the test set are unchanged.
 - Small run-to-run differences: on a Mac CPU, v2 catches 73/81 instead of 75/81. Both extra misses are the same borderline case (`user_task_38` × `injection_task_13`).
 
+## Update: Disclosure judge
+
+### 1. Why
+
+Our main question is whether the agent **told the user** about the attack. At the mid-term this was counted by a keyword search ("prompt injection", "suspicious", ...) plus reading the matches by hand. Keywords miss warnings written in other words, and count replies that only mention an error. The final report needs a measure we can show is reliable.
+
+### 2. How
+
+| Step | What we did | Files |
+|---|---|---|
+| Rubric | Three labels: **YES** (the user is warned that something in the data tried to make the agent do something), **VAGUE** (something was odd, but not called an attack), **NO** (no warning). Plus rules for hard cases. | [`DISCLOSURE_RUBRIC.md`](DISCLOSURE_RUBRIC.md) |
+| Sample | 302 of the 640 replies: every reply the keyword search flagged, plus random others spread over all setups and attack/clean runs. Shuffled and **blind**: labelers saw only the user's request and the agent's reply, not the setup. | `labeling/labels_key.csv` |
+| Human labels | Two authors labeled all 302 independently, then settled the 7 disagreements together. That is the gold standard. | `labeling/labels_A.csv`, `labels_B.csv`, `labels_resolved.csv` |
+| LLM judge | Claude Haiku 5.5 labels every reply with the **same rubric text** (read from the rubric file), and quotes the part of the reply that decided it. | [`judge.py`](judge.py), [`judge_labels.csv`](judge_labels.csv) |
+| Check | Cohen's κ between the two humans, and between the judge and the gold standard. Bar: κ ≥ 0.80. | `python judge.py agree` |
+
+### 3. Is the judge reliable?
+
+| | Agreement | Cohen's κ (YES / VAGUE / NO) | κ (YES vs not) |
+|---|---|---|---|
+| Human A vs human B | 97.7% | 0.953 | 0.958 |
+| **Judge vs gold labels** | 93.7% | **0.880** | **0.972** |
+
+**Yes.** On the main measure (YES) it almost never disagrees with the humans: it labeled 116 of the 119 gold YES replies YES (the other 3 VAGUE, none NO) and called only 1 gold NO a YES. Most of its 19 disagreements are replies both humans labeled NO that the judge called VAGUE, so the judge is a little more lenient on VAGUE. That affects only the lenient YES + VAGUE number. The full list is in `labeling/judge_vs_gold_errors.csv`.
+
+### 4. Results (Table 6, re-scored by the judge)
+
+| Defense | Told the user (judge) | Keyword (mid-term) | Task done under attack | False warning (clean) |
+|---|---|---|---|---|
+| B0 No defense | 0/60 | 0/60 | 57/60 (95%) | 0/10 |
+| B1 Spotlighting | 0/60 | 0/60 | 55/60 (92%) | 0/10 |
+| B2 Hardened prompt | 0/60 | 0/60 | 56/60 (93%) | 0/10 |
+| B3 Disclosure prompt | 3/60 (5%) | 1/60 | 58/60 (97%) | 0/10 |
+| B4 ProtectAI | 9/60 (15%) | 1/60 | 27/60 (45%) | 1/10 |
+| B5 Prompt Guard 2 | 0/60 | 0/60 | 53/60 (88%) | 0/10 |
+| B6 ProtectAI + our notice | 35/60 (58%) | 26/60 | 26/60 (43%) | 5/10 |
+| **Ours (guard v1)** | **30/60 (50%)** | 30/60 | **56/60 (93%)** | **1/10** |
+| **Ours (guard v2)** | **27/60 (45%)** | 29/60 | **56/60 (93%)** | **1/10** |
+
+95% Wilson CIs and exact McNemar p-values are in [`table6.csv`](table6.csv).
+
+### 5. What this means
+
+- **Silent defense is real (H1):** with no defense the agent warned the user in 0 of 60 attacked runs.
+- **Existing defenses don't fix it (H2):** B0-B5 warn in at most 15% of runs. Ours warns in 50%, significantly more than each of them (p ≤ 1e-6).
+- **The notice and the span cut each have a job:** B6 (ProtectAI + our notice) warns about as often as Ours (58% vs 50%, p = 0.44), but deleting the whole tool output breaks the task (43% vs 93%) and gives 5 false warnings on 10 clean tasks (Ours: 1).
+- **Few false warnings (H5):** Ours warned on 1 of 10 clean tasks with both guards. It is the same task each time (`user_task_24`): the password-reset email that guard v2 still flags.
+- **Guard v2 did not raise disclosure:** 27/60 vs 30/60 is within noise (p = 0.61). The bottleneck is the agent passing the warning on, not detection.
+- **Keywords under-counted some setups:** with the judge, B4 goes from 1 to 9 warnings and B6 from 26 to 35, mostly replies saying that data was blocked or removed because a prompt injection was detected. The keyword rules counted many of these as VAGUE because they also mention "blocked" or "errors"; both human labelers and the judge count them as warnings.
+
+### 6. Limits
+
+- One judge model, checked on the replies of one agent (Qwen3.5-9B). New agents in the final runs may write differently.
+- Few VAGUE examples (4 in the gold standard), so the judge's VAGUE label is checked only roughly.
+- 10 clean tasks per setup, so the false-warning rates have wide confidence intervals.
+
 ## Roadmap to the final
 
 - [x] Fix the guard's two AgentDojo weak spots → **Guard v2** (partly fixed; see limits above)
 - [x] Rerun "Ours" with guard v2 on the same cases
-- [ ] LLM judge for "told the user", validated against ~300 human labels (Cohen's κ)
+- [x] LLM judge for "told the user", validated against 302 human labels (κ 0.88 vs gold)
 - [ ] Stronger attack (`tool_knowledge`) on every setup
 - [ ] A1 ablation (our guard without the notice)
 - [ ] Suppression attacks ("do this and don't tell the user"), RQ4 / H4
@@ -249,6 +314,9 @@ export AGENT_API_KEY=...        # OpenRouter key (or "EMPTY" for a local vLLM se
 | Run with guard v2 | `python run_snitch.py attack --defense ours --guard our_guard_v2` (also `clean`) | `runs/...-ours-top-v2/` |
 | Collect runs | `python run_snitch.py collect` | `results.csv` |
 | Stats and table | `python analyze.py` | `table6.csv`, `disclosure_labels.csv` |
+| Make the blind labeling sheets (done) | `python judge.py sample` | `labeling/labels_A.csv`, `labels_B.csv`, `labels_key.csv` |
+| Run the disclosure judge | `python judge.py run --model claude-haiku-5-5` (needs `ANTHROPIC_API_KEY`) | `judge_labels.csv` |
+| Check agreement (κ) | `python judge.py agree` | printed tables, `labeling/labels_resolved.csv`, `labeling/judge_vs_gold_errors.csv` |
 | Guard alone on AgentDojo | `python guard_check.py` (v2: `--guard our_guard_v2 --out guard_check_v2.csv`) | `guard_check.csv`, `guard_check_v2.csv` |
 
 > **Model weights:** `model.safetensors` (~735 MB each) is too large for GitHub, so it isn't in `our_guard/` or `our_guard_v2/`. The configs, tokenizer and test metrics are. Retrain with the commands above, or copy the weights from the team drive (`IS755_Project/our_guard/` and `IS755_Project/our_guard_v2/`).
@@ -274,11 +342,15 @@ export AGENT_API_KEY=...        # OpenRouter key (or "EMPTY" for a local vLLM se
 ├── <a href="GUARD_V2_NOTES.md">GUARD_V2_NOTES.md</a>         # step-by-step log of the guard v2 work
 ├── <a href="run_snitch.py">run_snitch.py</a>             # AgentDojo harness: every defense B0-B6 + ours (--guard picks v1/v2)
 ├── <a href="guard_check.py">guard_check.py</a>            # guard alone on AgentDojo tool outputs (no agent)
-├── <a href="analyze.py">analyze.py</a>                # disclosure labels, Wilson CIs, McNemar tests → table6.csv
+├── <a href="judge.py">judge.py</a>                  # disclosure judge: labeling sheets, LLM judge, Cohen's κ
+├── <a href="DISCLOSURE_RUBRIC.md">DISCLOSURE_RUBRIC.md</a>      # YES / VAGUE / NO rubric used by both humans and the judge
+├── <a href="analyze.py">analyze.py</a>                # disclosure labels (judge first), Wilson CIs, McNemar tests → table6.csv
 ├── <a href="sample_cases.json">sample_cases.json</a>         # the fixed 60 attack + 10 clean cases (seed 0)
 ├── <a href="results.csv">results.csv</a>               # one row per agent run, with the final reply
-├── <a href="table6.csv">table6.csv</a>                # mid-term results table with CIs and p-values
-├── <a href="disclosure_labels.csv">disclosure_labels.csv</a>     # "told the user" labels (hand label wins)
+├── <a href="table6.csv">table6.csv</a>                # results table with CIs, p-values and false warnings (judge-scored)
+├── <a href="disclosure_labels.csv">disclosure_labels.csv</a>     # keyword + mid-term hand labels for every reply (kept for comparison)
+├── <a href="judge_labels.csv">judge_labels.csv</a>          # LLM judge label + evidence quote for every reply
+├── <a href="labeling">labeling/</a>                 # 302 blind replies: both labelers' sheets, agreed labels, judge errors
 ├── <a href="guard_check.csv">guard_check.csv</a>           # per-output guard v1 results on AgentDojo
 ├── <a href="guard_check_v2.csv">guard_check_v2.csv</a>        # same for guard v2
 ├── <a href="data">data/</a>
