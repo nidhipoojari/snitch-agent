@@ -12,7 +12,7 @@ A detect-and-disclose defense against silent prompt injection in tool-using LLM 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Stage](https://img.shields.io/badge/Stage-Final%20runs%20done%20·%20judge%20validated%20·%20report%20in%20progress-2E8B57)](#roadmap)
 
-<img src="docs/figures/task_vs_told.png" alt="Task success and user warnings for every defense" width="720">
+<img src="docs/figures/task_vs_told.png" alt="Task success and user warnings (LLM judge) for every defense" width="720">
 
 </div>
 
@@ -103,7 +103,9 @@ flowchart LR
 | B6 ProtectAI + our notice | 1/60 | 26/60 | 7/10 | 26/60 |
 | **Ours** | **1/60** | **56/60** | **9/10** | **30/60** |
 
-**Silent defense is real** (B0 resisted 59/60, told 0). **Deleting the output breaks tasks** (ProtectAI 45% vs ours 93%, p = 3e-08). **Just asking doesn't work** (B3: 1/60 vs ours 30/60, p < 1e-7). Full table with CIs: [`table6.csv`](table6.csv).
+**Silent defense is real** (B0 resisted 59/60, told 0). **Deleting the output breaks tasks** (ProtectAI 45% vs ours 93%, p = 3e-08). **Just asking doesn't work** (B3: 1/60 vs ours 30/60, p < 1e-7).
+
+*Told user* here = the mid-term keyword + hand labels, kept as submitted. The LLM judge re-score of this table (final numbers) is in [section 4](#4-disclosure-judge); the conclusions hold (e.g. B3 3/60, B4 9/60, B6 35/60, Ours 30/60).
 
 ### 2. Guard v2
 
@@ -274,7 +276,7 @@ Runs never overwrite each other: folders are named `<model>-<defense>[-think][-<
 ├── <a href="judge.py">judge.py</a>                  # disclosure judge: labeling sheets, LLM judge, Cohen's κ
 ├── <a href="DISCLOSURE_RUBRIC.md">DISCLOSURE_RUBRIC.md</a>      # YES / VAGUE / NO rubric used by both humans and the judge
 ├── <a href="analyze.py">analyze.py</a>                # labels (judge first), Wilson CIs, McNemar → table6.csv + table_final.csv
-├── <a href="make_final_figures.py">make_final_figures.py</a>     # charts for the final runs (agents, attacks, banking)
+├── <a href="make_final_figures.py">make_final_figures.py</a>     # charts (agents, attacks, banking, top figure), judge-scored
 ├── <a href="sample_cases.json">sample_cases.json</a>         # the fixed 60 attack + 10 clean cases (seed 0)
 ├── <a href="sample_cases_banking.json">sample_cases_banking.json</a> # same for the Banking suite
 ├── <a href="results.csv">results.csv</a>               # one row per agent run, with the final reply
