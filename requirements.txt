@@ -9,3 +9,4 @@ pandas
 scikit-learn
 datasets
 streamlit
+anthropic                         # disclosure judge (judge.py)

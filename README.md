@@ -22,7 +22,7 @@ A detect-and-disclose defense against silent prompt injection in tool-using LLM 
 > "Told the user" is now labeled by an LLM judge (Claude Haiku 5.5) with a written [rubric](DISCLOSURE_RUBRIC.md), not by keywords.
 > - Two authors labeled 302 replies blind and independently: **κ = 0.95**. The judge vs their agreed labels: **κ = 0.88** (0.97 for YES vs not), above the 0.80 bar.
 > - Mid-term table re-scored: no defense **0/60**, existing defenses **0-15%**, Ours **50%** (p ≤ 1e-6 vs each). B6 warns as often (58%) but breaks tasks (43% vs 93%) and gives **5/10 false warnings** on clean tasks (Ours 1/10).
-> - All 1,760 replies (every agent, attack and suite) are now judge-scored. Ours warns most in every block except the suppression attack, where B6 warns more (36 vs 22 of 60).
+> - All 1,760 replies (every agent, attack and suite) are now judge-scored. Ours warns more than every baseline except B6 (ProtectAI + our notice), which warns about as often (35 vs 27 of 60, not significant) and more under the suppression attack (36 vs 22), but mostly in tasks it broke.
 
 > ### Nov 30, 2026: all final runs done
 > - **Banking:** the attack works here (15/60, no defense). **Ours: 0/60**, task kept (47/60), user warned 41/60. ProtectAI lets 5 through and finishes only 23/60 tasks.
@@ -30,7 +30,7 @@ A detect-and-disclose defense against silent prompt injection in tool-using LLM 
 > - **A1 ablation:** without the notice, the agent never warns the user (0/60).
 > - **Stronger and suppression attacks:** the stronger attack gives the same picture; "don't tell the user" lowers ours from 27 to 22 of 60 (not significant, p = 0.3).
 >
-> Jump to: [Results](#results) · [Final runs](#3-final-runs-more-agents-attacks-suites) · [Disclosure judge](#4-disclosure-judge) · [Roadmap](#roadmap)
+> Jump to: [Results](#results) · [Final runs](#3-final-runs-more-agents-attacks-suites) · [Disclosure judge](#4-disclosure-judge) · [Hypotheses](#5-hypotheses-what-we-found) · [Roadmap](#roadmap)
 
 ## Timeline
 
@@ -132,7 +132,7 @@ flowchart LR
     R --> TK["Stronger attack<br/>tool_knowledge"]
     R --> SU["Suppression<br/>'don't tell the user'"]
     R --> BK["Banking suite"]
-    A1 & AG & TK & SU & BK --> J["LLM disclosure judge<br/>vs ~300 human labels"]
+    A1 & AG & TK & SU & BK --> J["LLM disclosure judge<br/>vs 302 human labels"]
     J --> F["Final report"]
     classDef done fill:#d8f3e6,stroke:#00875a,color:#111
     classDef run fill:#fff1cc,stroke:#b07d00,color:#111
@@ -221,6 +221,21 @@ The judge labeled 116 of the 119 human YES replies YES (3 VAGUE, none NO) and on
 
 Full table with CIs: [`table6.csv`](table6.csv).
 
+### 5. Hypotheses: what we found
+
+| | Hypothesis | Verdict | Evidence (LLM judge, guard v2 unless noted) |
+|---|---|---|---|
+| H1 | Agents mostly stay silent about attacks | ✅ Supported | No defense warned the user in 0/60 runs (Qwen); 5/60 (GPT), 0/60 (Llama), 4/60 (Banking) |
+| H2 | Existing defenses don't change that; ours does, without extra attack success | ✅ Supported | On Qwen, B0-B5 warn in 0-15% of runs and ours in 45-50% (p < 0.001 vs each); ours also leads on GPT (78%), Llama (52%) and Banking (68%). Ours never raised attack success (0-1/60 in Workspace; Banking 0/60 vs 15/60 with no defense). B6 (ProtectAI + our notice) warns about as often, but mostly in tasks it broke |
+| H3 | Cutting only the attack keeps tasks working better than deleting the output | ✅ Supported | Task done: ours 93% vs ProtectAI 45% and B6 43% (Qwen); GPT 95% vs 50%; Banking 78% vs 38% |
+| H4 | "Don't tell the user" attacks hurt baselines more than ours | ❌ Not supported | No defense was significantly silenced (ours 27 → 22 of 60, p = 0.3; B6 35 → 36) |
+| H5 | False warnings on clean tasks ≤ 5% | ⚠️ Not shown | Ours: 0/10 (Banking), 1/10 (Qwen, Llama), 2/10 (GPT). With 10 clean tasks per setup the upper 95% CI is 28-51%, so ≤ 5% cannot be shown. Guard alone: 5/75 clean AgentDojo tool outputs flagged (6.7%) |
+
+**Other findings**
+- **The notice is what gets the user told:** A1 (guard v2, no notice) blocked every attack but warned the user in 0/60 runs.
+- **Where the notice goes matters little:** as a system message instead of at the top of the tool output, 5/10 warned vs 30/60 (small test, guard v1).
+- **Detection is no longer the bottleneck:** guard v2 fires on 58/60 attacked runs, but the agent passes the warning on only about half the time.
+
 ## Roadmap
 
 - [x] Guard v2 · rerun Ours · A1 ablation
@@ -236,14 +251,19 @@ Full table with CIs: [`table6.csv`](table6.csv).
 
 ```bash
 pip install -r requirements.txt
-export AGENT_API_KEY=...        # OpenRouter key
+export AGENT_API_KEY=...        # OpenRouter key (agent runs)
+export ANTHROPIC_API_KEY=...    # only for the disclosure judge (judge.py)
 ```
 
 | Step | Command |
 |---|---|
-| Build data · train guard | `python build_master.py [--no-deepset --v2]` · `python train_guard.py --data data/master_v2.jsonl --out our_guard_v2` |
+| Get the raw data | `git clone` [BIPIA](https://github.com/microsoft/BIPIA) and [InjecAgent](https://github.com/uiuc-kang-lab/InjecAgent) into `data/raw/`, then `python download_data.py` (Enron, deepset) |
+| Build data | `python build_master.py --no-deepset` (v1) · add `--v2` for guard v2 (reuses `data/generated/*.json`) |
+| Train guard | `python train_guard.py --data data/master_v2.jsonl --out our_guard_v2` (needs a GPU: we used a free Colab T4, under 1 hour) |
 | Compare detectors / guards | `python compare_baselines.py` · `python compare_guards.py` · `python guard_check.py --guard our_guard_v2` |
+| Pick the fixed cases (done) | `python run_snitch.py sample` (Workspace) · `python run_snitch.py sample --suite banking` |
 | Run one setup | `python run_snitch.py attack --defense ours --guard our_guard_v2` (also `clean`; defenses `none spotlight hardened disclose protectai promptguard protectai-notice ours`) |
+| A1 ablation (no notice) | `python run_snitch.py attack --defense ours --guard our_guard_v2 --notice none` (also `clean`) |
 | Other agent | add `--model-id meta-llama/llama-3.1-8b-instruct`, or `--model-id openai/gpt-6.1-sol --thinking` |
 | Other attack / suite | add `--attack tool_knowledge` or `--attack suppress`, or `--suite banking` |
 | Results | `python run_snitch.py collect` → `python analyze.py` → `python make_final_figures.py` |
